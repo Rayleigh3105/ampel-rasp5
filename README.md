@@ -24,7 +24,7 @@ Eine echte Ampel hängt im Partyraum. Jeder Gast holt sein Handy raus, öffnet e
 
 ```mermaid
 flowchart LR
-    P["Handy<br/>Browser"] -- WLAN --> S["Raspberry&nbsp;Pi<br/>Port 8080"]
+    P["Handy<br/>Browser"] -- WLAN --> S["Raspberry&nbsp;Pi<br/>Port 80"]
     S -- GPIO&nbsp;22 --> R((ROT))
     S -- GPIO&nbsp;23 --> Y((GELB))
     S -- GPIO&nbsp;24 --> G((GRÜN))
@@ -99,25 +99,32 @@ sudo apt install -y python3-gpiod
 # 2. Verkabelung prüfen — jede Lampe leuchtet 5 Sek nacheinander
 python3 ampel_diag.py
 
-# 3. Webserver starten
-python3 ampel_server.py 8080
+# 3. Webserver starten (manuell zum Testen — Default-Port 8080)
+python3 ampel_server.py
 ```
 
 Im Browser am Handy im selben WLAN öffnen:
 
 ```
-http://<pi-ip>:8080/
+http://<pi-hostname>.local:8080/   # via mDNS, ohne IP merken
+http://<pi-ip>:8080/               # alternativ
 ```
 
 Die Pi-IP findet man mit `hostname -I`.
 
-### Beim Booten automatisch starten
+### Beim Booten automatisch starten (Port 80)
 
 ```bash
 sudo bash install_service.sh
 ```
 
-Das Skript installiert die `ampel.service` als systemd-Unit, aktiviert Autostart und startet den Server. Nach jedem Reboot ist die Web-UI ohne weiteres Zutun erreichbar.
+Das Skript installiert die `ampel.service` als systemd-Unit, aktiviert Autostart und startet den Server **auf Port 80**. Die Web-UI ist danach ohne Port-Angabe erreichbar:
+
+```
+http://<pi-hostname>.local/
+```
+
+Der Service erhält dafür nur die Capability `CAP_NET_BIND_SERVICE` — er läuft weiterhin als unprivilegierter User `pi`, nicht als root.
 
 ## Modi im Überblick
 
@@ -190,10 +197,10 @@ Antwort immer:
 
 Beispiele:
 ```bash
-curl http://pi.local:8080/api/state
-curl -X POST http://pi.local:8080/api/light/rot
-curl -X POST http://pi.local:8080/api/mode/disco
-curl -X POST http://pi.local:8080/api/mode/aus
+curl http://pi.local/api/state
+curl -X POST http://pi.local/api/light/rot
+curl -X POST http://pi.local/api/mode/disco
+curl -X POST http://pi.local/api/mode/aus
 ```
 
 ## Repository

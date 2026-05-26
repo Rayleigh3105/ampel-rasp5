@@ -1,5 +1,5 @@
 [Unit]
-Description=Party-Ampel Webserver (GPIO 22/23/24, Port 8080)
+Description=Party-Ampel Webserver (GPIO 22/23/24, Port 80)
 After=network-online.target
 Wants=network-online.target
 
@@ -8,7 +8,13 @@ Type=simple
 User=pi
 Group=pi
 WorkingDirectory=/home/pi/synlux_BR3
-ExecStart=/usr/bin/python3 /home/pi/synlux_BR3/ampel_server.py 8080
+ExecStart=/usr/bin/python3 /home/pi/synlux_BR3/ampel_server.py 80
+
+# Erlaubt das Binden an Port 80 ohne den Prozess als root zu starten.
+# Nur dieser eine Capability — keine weiteren Privilegien.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
 
 # Beim Stop SIGINT statt SIGTERM, damit der Python-finally-Block die Lampen
 # ausschaltet und die GPIO-Lines sauber freigegeben werden.

@@ -77,12 +77,15 @@ cd /home/pi/synlux_BR3
 # 1. Verkabelung prüfen (jede Lampe geht nacheinander 5 Sek an)
 python3 ampel_diag.py
 
-# 2. Webserver starten
-python3 ampel_server.py 8080
+# 2. Webserver starten (manuell zum Testen — Default-Port 8080)
+python3 ampel_server.py
 
 # Im Browser am Handy / Laptop im selben Netz:
-#   http://<pi-ip>:8080/
-# (Pi-IP findet man via 'hostname -I')
+#   http://<pi-hostname>.local:8080/   (via mDNS/avahi)
+#   http://<pi-ip>:8080/                (Pi-IP via 'hostname -I')
+
+# Hinweis: Der systemd-Service (siehe unten) lauscht auf Port 80,
+# dort ist die UI ohne Port-Angabe erreichbar: http://<pi-hostname>.local/
 ```
 
 Beim Webserver stoppt **Strg-C** den Prozess und schaltet alle Lampen sauber aus.
@@ -116,7 +119,9 @@ Alle Skripte verwenden `gpiod` (libgpiod v2), nicht das veraltete `RPi.GPIO`. Da
 - Bietet eine kleine JSON-REST-API zum Schalten und Modus-Wechsel.
 - Führt Modi in einem Background-Thread aus; ein Wechsel stoppt den vorigen Thread sauber via `threading.Event`.
 
-Standardport: **8080**. Anderer Port via Argument: `python3 ampel_server.py 9000`.
+Standardport beim manuellen Aufruf: **8080**. Der systemd-Service lauscht auf **80** (siehe [Autostart](#autostart-per-systemd)). Anderer Port via Argument: `python3 ampel_server.py 9000`.
+
+> Ports unter 1024 sind "privileged" — ein normaler User darf da nicht binden. Der systemd-Service löst das per `AmbientCapabilities=CAP_NET_BIND_SERVICE`. Manuell ginge auch `sudo python3 ampel_server.py 80`, aber dann läuft der Prozess als root, was man vermeiden sollte.
 
 ### Modi
 
@@ -152,10 +157,10 @@ Antwortformat (immer JSON):
 
 Beispiele mit `curl`:
 ```bash
-curl http://localhost:8080/api/state
-curl -X POST http://localhost:8080/api/light/rot
-curl -X POST http://localhost:8080/api/mode/disco
-curl -X POST http://localhost:8080/api/mode/aus
+curl http://localhost/api/state
+curl -X POST http://localhost/api/light/rot
+curl -X POST http://localhost/api/mode/disco
+curl -X POST http://localhost/api/mode/aus
 ```
 
 ### Mobile UI
@@ -209,7 +214,12 @@ journalctl -u ampel -f            # Logs live verfolgen
 [Service]
 User=pi
 WorkingDirectory=/home/pi/synlux_BR3
-ExecStart=/usr/bin/python3 /home/pi/synlux_BR3/ampel_server.py 8080
+ExecStart=/usr/bin/python3 /home/pi/synlux_BR3/ampel_server.py 80
+
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+
 KillSignal=SIGINT
 TimeoutStopSec=5
 Restart=on-failure
@@ -217,6 +227,7 @@ RestartSec=3
 ```
 
 - Läuft **als User `pi`**, nicht als root. `pi` muss in der `gpio`-Gruppe sein (Standardeinstellung auf Pi OS).
+- **Port 80**: `AmbientCapabilities=CAP_NET_BIND_SERVICE` erlaubt das Binden des privilegierten Ports, ohne den Prozess als root zu starten. `CapabilityBoundingSet=` und `NoNewPrivileges=true` engen das System weiter ein — nur diese eine Berechtigung, kein Privileg-Eskalations-Pfad.
 - `KillSignal=SIGINT` statt SIGTERM: der `finally:`-Block im Python-Code wird ausgelöst, schaltet alle Lampen aus und gibt die GPIO-Lines sauber frei.
 - `Restart=on-failure` mit 3 s Pause — bei Crash kommt der Server selbst zurück.
 - Wartet auf `network-online.target`, damit der Server beim Boot nicht startet bevor das WLAN/LAN steht.
@@ -318,7 +329,7 @@ journalctl -u ampel -n 50 --no-pager
 
 zeigt die letzten 50 Log-Zeilen. Typische Ursachen:
 
-- Port 8080 schon belegt → Port in `ampel.service` ändern.
+- Port 80 (Service) bzw. 8080 (manuell) schon belegt → Port in `ampel.service` ändern.
 - `python3-gpiod` nicht installiert → siehe [Installation](#installation).
 - Datei verschoben oder Pfad in `ExecStart` falsch.
 
