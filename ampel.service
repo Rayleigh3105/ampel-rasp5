@@ -1,0 +1,25 @@
+[Unit]
+Description=Party-Ampel Webserver (GPIO 22/23/24, Port 8080)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/home/pi/synlux_BR3
+ExecStart=/usr/bin/python3 /home/pi/synlux_BR3/ampel_server.py 8080
+
+# Beim Stop SIGINT statt SIGTERM, damit der Python-finally-Block die Lampen
+# ausschaltet und die GPIO-Lines sauber freigegeben werden.
+KillSignal=SIGINT
+TimeoutStopSec=5
+
+Restart=on-failure
+RestartSec=3
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

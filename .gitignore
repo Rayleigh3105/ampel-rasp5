@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# C build artefacts (ampel_diag.c)
+*.o
+*.out
+*.so
+*.a
+ampel_diag
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Claude Code project files
+.claude/
+
+# Logs
+*.log
